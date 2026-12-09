@@ -93,3 +93,37 @@ export async function fetchYouTubeTranscript(
     };
   });
 }
+
+export async function fetchSupadataTranscript(
+  url: string,
+  apiKey: string
+): Promise<TranscriptSegment[]> {
+  const endpoint = `https://api.supadata.ai/v1/youtube/transcript?url=${encodeURIComponent(url)}&text=false`;
+  const res = await fetch(endpoint, {
+    headers: { "x-api-key": apiKey },
+    signal: AbortSignal.timeout(30000),
+  });
+
+  if (!res.ok) {
+    throw new Error(`Supadata API error: ${res.status}`);
+  }
+
+  const data = (await res.json()) as {
+    content?: { text: string; offset?: number; duration?: number }[];
+  };
+
+  if (!data.content || data.content.length === 0) {
+    throw new Error("Supadata returned an empty transcript.");
+  }
+
+  return data.content.map((item) => {
+    const offsetSeconds = (item.offset || 0) / 1000;
+    const durationSeconds = (item.duration || 0) / 1000;
+    return {
+      text: item.text.replace(/\s+/g, " ").trim(),
+      offset: offsetSeconds,
+      duration: durationSeconds,
+      timestamp: formatTimestamp(offsetSeconds),
+    };
+  });
+}

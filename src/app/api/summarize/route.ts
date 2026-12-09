@@ -4,6 +4,7 @@ import {
   extractYouTubeId,
   fetchVideoMetadata,
   fetchYouTubeTranscript,
+  fetchSupadataTranscript,
   TranscriptSegment,
   VideoMetadata,
 } from "@/lib/youtube";
@@ -100,8 +101,16 @@ export async function POST(req: NextRequest) {
       try {
         transcript = await fetchYouTubeTranscript(videoId);
       } catch {
-        // Fallback to yt-dlp audio extraction below
-        transcript = null;
+        const supadataKey = process.env.SUPADATA_API_KEY;
+        if (supadataKey) {
+          try {
+            transcript = await fetchSupadataTranscript(url, supadataKey);
+          } catch {
+            transcript = null;
+          }
+        } else {
+          transcript = null;
+        }
       }
     } else {
       metadata = {
